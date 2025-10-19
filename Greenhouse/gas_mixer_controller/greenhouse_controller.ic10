@@ -1,5 +1,5 @@
 # Greenhouse Gas Mixer Controller - IC10
-# Target: 110 kPa with 72.5% N2, 22.5% O2, 2% CO2
+# Target: 110 kPa with 68% N2, 28% O2, 4% CO2
 # Passive vent activates at 105 kPa to create circulation
 
 # ============================================
@@ -20,9 +20,9 @@ move minToggleTicks 20       # minimum 20 ticks (~2 sec) between toggles
 alias targetN2 r4
 alias targetO2 r5
 alias targetCO2 r6
-move targetN2 0.725          # 72.5%
-move targetO2 0.225          # 22.5%
-move targetCO2 0.02          # 2%
+move targetN2 0.68           # 68%
+move targetO2 0.28           # 28%
+move targetCO2 0.04          # 4%
 
 # ============================================
 # DEVICE ALIASES - Wire your devices here

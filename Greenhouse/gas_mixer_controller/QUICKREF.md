@@ -2,9 +2,9 @@
 
 ## Target Atmosphere
 - **Pressure:** 110 kPa
-- **Nitrogen:** 72.5% (0.725)
-- **Oxygen:** 22.5% (0.225)
-- **CO2:** 2% (0.02)
+- **Nitrogen:** 68% (0.68)
+- **Oxygen:** 28% (0.28)
+- **CO2:** 4% (0.04)
 
 ## Device Wiring
 | Device | IC10 Slot | Property Read/Write |
@@ -69,7 +69,7 @@ minToggleTicks = 20 (~2 seconds)
 - [ ] Passive vent opens at ~105 kPa
 - [ ] Room starts near 0 kPa (empty)
 - [ ] Pressure rises toward 110 kPa
-- [ ] Gas ratios approach 72.5% / 22.5% / 2%
+- [ ] Gas ratios approach 68% / 28% / 4%
 - [ ] Vents don't toggle rapidly (chattering)
 - [ ] Passive vent removes excess when > 105 kPa
 

@@ -3,7 +3,7 @@
 ## Overview
 This IC10 program controls three active vents (O2, N2, CO2) to maintain ideal greenhouse atmosphere:
 - **Target Pressure:** 110 kPa
-- **Target Mix:** 72.5% N2, 22.5% O2, 2% CO2
+- **Target Mix:** 68% N2, 28% O2, 4% CO2
 - **Passive Vent:** Opens at 105 kPa to create circulation
 
 ## Requirements
@@ -65,9 +65,9 @@ move pressureDeadband 0.5    # Tolerance around target pressure (kPa)
 move ratioDeadband 0.005     # Tolerance for gas ratios (0.5%)
 move minToggleTicks 20       # Min time between vent toggles (~2 sec)
 
-move targetN2 0.725          # 72.5% nitrogen
-move targetO2 0.225          # 22.5% oxygen
-move targetCO2 0.02          # 2% CO2
+move targetN2 0.68           # 68% nitrogen
+move targetO2 0.28           # 28% oxygen
+move targetCO2 0.04          # 4% CO2
 ```
 
 ### Tuning Tips
