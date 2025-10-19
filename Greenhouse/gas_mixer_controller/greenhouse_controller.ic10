@@ -1,0 +1,257 @@
+# Greenhouse Gas Mixer Controller - IC10
+# Target: 110 kPa with 72.5% N2, 22.5% O2, 2% CO2
+# Passive vent activates at 105 kPa to create circulation
+
+# ============================================
+# CONFIGURATION - Edit these values to tune
+# ============================================
+alias targetPressure r0
+alias pressureDeadband r1
+alias ratioDeadband r2
+alias minToggleTicks r3
+
+# Target values
+move targetPressure 110      # kPa
+move pressureDeadband 0.5    # kPa tolerance
+move ratioDeadband 0.005     # 0.5% fraction tolerance
+move minToggleTicks 20       # minimum 20 ticks (~2 sec) between toggles
+
+# Target gas ratios (as fractions)
+alias targetN2 r4
+alias targetO2 r5
+alias targetCO2 r6
+move targetN2 0.725          # 72.5%
+move targetO2 0.225          # 22.5%
+move targetCO2 0.02          # 2%
+
+# ============================================
+# DEVICE ALIASES - Wire your devices here
+# ============================================
+# Gas Sensor (provides Pressure, O2, N2, CO2 as floats)
+alias gasSensor d0
+
+# Active Vents (digital actuators: 0=closed, 1=open)
+alias ventO2 d1
+alias ventN2 d2
+alias ventCO2 d3
+
+# Optional: Passive Vent control (if you control it via IC)
+# alias passiveVent d4
+# If your passive vent is purely mechanical (opens at 105 kPa), 
+# leave it disconnected from IC
+
+# ============================================
+# WORKING REGISTERS
+# ============================================
+alias roomPressure r7
+alias oxygenRatio r8
+alias nitrogenRatio r9
+alias co2Ratio r10
+
+alias partialO2 r11
+alias partialN2 r12
+alias partialCO2 r13
+
+alias targetPartialO2 r14
+alias targetPartialN2 r15
+alias targetPartialCO2 r16
+
+alias desiredO2 r17
+alias desiredN2 r18
+alias desiredCO2 r19
+
+alias currentO2State r20
+alias currentN2State r21
+alias currentCO2State r22
+
+alias lastToggleO2 r23
+alias lastToggleN2 r24
+alias lastToggleCO2 r25
+
+alias currentTick r26
+alias tempCalc r27
+alias tempBound r28
+
+# Initialize states
+move currentO2State 0
+move currentN2State 0
+move currentCO2State 0
+move lastToggleO2 0
+move lastToggleN2 0
+move lastToggleCO2 0
+
+# ============================================
+# MAIN LOOP
+# ============================================
+start:
+# Get current tick count (time reference)
+move currentTick 0
+add currentTick currentTick 1
+
+# ============================================
+# READ SENSORS
+# ============================================
+l roomPressure gasSensor Pressure
+l oxygenRatio gasSensor RatioOxygen
+l nitrogenRatio gasSensor RatioNitrogen
+l co2Ratio gasSensor RatioCarbonDioxide
+
+# Safety check: if pressure is invalid or ratios sum to 0, close all
+blez roomPressure safety_close
+add tempCalc oxygenRatio nitrogenRatio
+add tempCalc tempCalc co2Ratio
+blez tempCalc safety_close
+
+# ============================================
+# COMPUTE PARTIAL PRESSURES
+# ============================================
+mul partialO2 roomPressure oxygenRatio
+mul partialN2 roomPressure nitrogenRatio
+mul partialCO2 roomPressure co2Ratio
+
+# ============================================
+# COMPUTE TARGET PARTIALS
+# ============================================
+mul targetPartialO2 targetPressure targetO2
+mul targetPartialN2 targetPressure targetN2
+mul targetPartialCO2 targetPressure targetCO2
+
+# ============================================
+# DETERMINE DESIRED VENT STATES
+# ============================================
+# Logic:
+# If roomPressure < (targetPressure - deadband): allow injection for low gases
+# If roomPressure > (targetPressure + deadband): close all vents
+# Else (within deadband): fine-tune by partial pressure
+
+sub tempCalc targetPressure pressureDeadband
+blt roomPressure tempCalc pressure_low
+
+add tempCalc targetPressure pressureDeadband
+bgt roomPressure tempCalc pressure_high
+
+# Within pressure deadband: fine-tune by partials
+j fine_tune
+
+pressure_low:
+# Pressure is low: open vents for gases below target partial
+mul tempBound ratioDeadband targetPressure
+sub tempCalc targetPartialO2 tempBound
+slt desiredO2 partialO2 tempCalc
+
+sub tempCalc targetPartialN2 tempBound
+slt desiredN2 partialN2 tempCalc
+
+sub tempCalc targetPartialCO2 tempBound
+slt desiredCO2 partialCO2 tempCalc
+
+j apply_vents
+
+pressure_high:
+# Pressure is high: close all active vents (passive vent will remove excess)
+move desiredO2 0
+move desiredN2 0
+move desiredCO2 0
+j apply_vents
+
+fine_tune:
+# Fine-tune: check each gas partial against target +/- ratio deadband
+mul tempBound ratioDeadband targetPressure
+
+# O2
+sub tempCalc targetPartialO2 tempBound
+slt tempCalc partialO2 tempCalc  # tempCalc = 1 if too low
+brlt tempCalc 1 1                # if too low, set desired=1
+move desiredO2 1
+j check_o2_high
+move desiredO2 currentO2State    # else keep current state
+check_o2_high:
+add tempCalc targetPartialO2 tempBound
+sgt tempCalc partialO2 tempCalc  # tempCalc = 1 if too high
+brlt tempCalc 1 1
+move desiredO2 0
+
+# N2
+sub tempCalc targetPartialN2 tempBound
+slt tempCalc partialN2 tempCalc
+brlt tempCalc 1 1
+move desiredN2 1
+j check_n2_high
+move desiredN2 currentN2State
+check_n2_high:
+add tempCalc targetPartialN2 tempBound
+sgt tempCalc partialN2 tempCalc
+brlt tempCalc 1 1
+move desiredN2 0
+
+# CO2
+sub tempCalc targetPartialCO2 tempBound
+slt tempCalc partialCO2 tempCalc
+brlt tempCalc 1 1
+move desiredCO2 1
+j check_co2_high
+move desiredCO2 currentCO2State
+check_co2_high:
+add tempCalc targetPartialCO2 tempBound
+sgt tempCalc partialCO2 tempCalc
+brlt tempCalc 1 1
+move desiredCO2 0
+
+# ============================================
+# APPLY VENT OUTPUTS (with minimum toggle time)
+# ============================================
+apply_vents:
+# O2 vent
+bne desiredO2 currentO2State toggle_o2_check
+j skip_o2
+toggle_o2_check:
+sub tempCalc currentTick lastToggleO2
+blt tempCalc minToggleTicks skip_o2
+s ventO2 On desiredO2
+move currentO2State desiredO2
+move lastToggleO2 currentTick
+skip_o2:
+
+# N2 vent
+bne desiredN2 currentN2State toggle_n2_check
+j skip_n2
+toggle_n2_check:
+sub tempCalc currentTick lastToggleN2
+blt tempCalc minToggleTicks skip_n2
+s ventN2 On desiredN2
+move currentN2State desiredN2
+move lastToggleN2 currentTick
+skip_n2:
+
+# CO2 vent
+bne desiredCO2 currentCO2State toggle_co2_check
+j skip_co2
+toggle_co2_check:
+sub tempCalc currentTick lastToggleCO2
+blt tempCalc minToggleTicks skip_co2
+s ventCO2 On desiredCO2
+move currentCO2State desiredCO2
+move lastToggleCO2 currentTick
+skip_co2:
+
+# Optional: Control passive vent if connected
+# sub tempCalc roomPressure 105
+# sgtz tempCalc tempCalc
+# s passiveVent On tempCalc
+
+# Wait and loop
+sleep 1
+j start
+
+# ============================================
+# SAFETY: Close all vents
+# ============================================
+safety_close:
+s ventO2 On 0
+s ventN2 On 0
+s ventCO2 On 0
+move currentO2State 0
+move currentN2State 0
+move currentCO2State 0
+sleep 1
+j start
